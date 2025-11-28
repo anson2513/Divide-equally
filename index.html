@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>奢華分帳 Luxury Split</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel (for JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Fonts (Optional for better Serif font) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #020617; /* Slate 950 */
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-serif {
+            font-family: 'Noto Serif TC', serif;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        /* Animation Utilities */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        .animate-slide-up {
+            animation: slideUp 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Icons (Inline SVGs to avoid dependencies) ---
+        const IconUsers = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        );
+        const IconPlus = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        );
+        const IconTrash2 = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+        );
+        const IconDollarSign = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        );
+        const IconChevronRight = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9 18 6-6-6-6"/></svg>
+        );
+        const IconRefreshCw = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        );
+        const IconSparkles = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L12 3Z"/></svg>
+        );
+
+        // --- 永恆鑽石 Icon SVG 字串 (用於生成 Favicon) ---
+        const svgIconString = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FCD34D" />
+              <stop offset="50%" stop-color="#D97706" />
+              <stop offset="100%" stop-color="#78350F" />
+            </linearGradient>
+            <linearGradient id="black" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#1E293B" />
+              <stop offset="100%" stop-color="#020617" />
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" fill="#020617"/>
+          <g transform="scale(5.12)">
+            <path d="M30 5 L70 5 L95 30 L95 70 L70 95 L30 95 L5 70 L5 30 Z" fill="url(#black)" stroke="url(#gold)" stroke-width="2" />
+            <path d="M30 5 L50 30 L70 5" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+            <path d="M95 30 L70 50 L95 70" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+            <path d="M70 95 L50 70 L30 95" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+            <path d="M5 70 L30 50 L5 30" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+            <rect x="30" y="30" width="40" height="40" transform="rotate(45 50 50)" stroke="url(#gold)" stroke-width="2" fill="none"/>
+            <text x="50" y="62" text-anchor="middle" fill="url(#gold)" font-size="32" font-family="serif" font-weight="bold">$</text>
+          </g>
+        </svg>
+        `;
+
+        // --- React 元件版 Icon (用於顯示在畫面上) ---
+        const EternalDiamondIcon = ({ className }) => (
+            <svg viewBox="0 0 100 100" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#FCD34D" />
+                    <stop offset="50%" stopColor="#D97706" />
+                    <stop offset="100%" stopColor="#78350F" />
+                </linearGradient>
+                <linearGradient id="blackGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#1E293B" />
+                    <stop offset="100%" stopColor="#020617" />
+                </linearGradient>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+                </defs>
+                <path d="M30 5 L70 5 L95 30 L95 70 L70 95 L30 95 L5 70 L5 30 Z" fill="url(#blackGradient)" stroke="url(#goldGradient)" strokeWidth="2" />
+                <path d="M30 5 L50 30 L70 5" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+                <path d="M95 30 L70 50 L95 70" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+                <path d="M70 95 L50 70 L30 95" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+                <path d="M5 70 L30 50 L5 30" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+                <rect x="30" y="30" width="40" height="40" transform="rotate(45 50 50)" stroke="url(#goldGradient)" strokeWidth="1.5" fill="none" filter="url(#glow)"/>
+                <text x="50" y="62" textAnchor="middle" fill="url(#goldGradient)" fontSize="32" fontFamily="serif" fontWeight="bold" filter="url(#glow)">$</text>
+            </svg>
+        );
+
+        const LuxuryBillSplitter = () => {
+            const [step, setStep] = useState(1); 
+            const [subtotal, setSubtotal] = useState('');
+            const [serviceChargeRate, setServiceChargeRate] = useState(10);
+            const [totalPeople, setTotalPeople] = useState('');
+            const [extraItems, setExtraItems] = useState([]);
+            const [extraNameInput, setExtraNameInput] = useState('');
+            const [extraAmountInput, setExtraAmountInput] = useState('');
+
+            // --- Effect: Inject Icon into Head for iOS/Browser ---
+            useEffect(() => {
+                // 1. 設定基礎 SVG Data URI (給一般瀏覽器用)
+                // 為了確保 Image loading 順利，我們使用 window.btoa 來做 base64 編碼
+                const svgBase64 = window.btoa(unescape(encodeURIComponent(svgIconString)));
+                const svgDataUri = `data:image/svg+xml;base64,${svgBase64}`;
+                
+                const updateLinkTag = (rel, href) => {
+                    let link = document.querySelector(`link[rel="${rel}"]`);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.rel = rel;
+                        document.head.appendChild(link);
+                    }
+                    link.href = href;
+                };
+
+                // 設定一般 Favicon
+                updateLinkTag('icon', svgDataUri);
+                updateLinkTag('shortcut icon', svgDataUri);
+
+                // 2. 針對 iOS：將 SVG 繪製到 Canvas 並轉成 PNG
+                // 因為 iOS Safari 加入主畫面時，對 SVG 支援度極差，必須給它 PNG
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+                const img = new Image();
+                
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0, 512, 512);
+                    // 轉成 PNG Data URI
+                    const pngDataUri = canvas.toDataURL('image/png');
+                    // 設定給 apple-touch-icon
+                    updateLinkTag('apple-touch-icon', pngDataUri);
+                };
+                
+                img.src = svgDataUri;
+
+                // Set Theme Color
+                let metaThemeColor = document.querySelector('meta[name="theme-color"]');
+                if (!metaThemeColor) {
+                    metaThemeColor = document.createElement('meta');
+                    metaThemeColor.name = 'theme-color';
+                    metaThemeColor.content = '#020617';
+                    document.head.appendChild(metaThemeColor);
+                }
+            }, []);
+
+            const calculateResult = () => {
+                const billSubtotal = parseFloat(subtotal) || 0;
+                const rate = 1 + (serviceChargeRate / 100);
+                const count = parseInt(totalPeople) || 1;
+
+                const totalExtraBase = extraItems.reduce((acc, item) => acc + item.amount, 0);
+                const sharedBase = Math.max(0, billSubtotal - totalExtraBase);
+                
+                const sharedTotalWithService = sharedBase * rate;
+                const perPersonBase = sharedTotalWithService / count;
+                const grandTotal = billSubtotal * rate;
+
+                return { grandTotal, perPersonBase, totalExtraBase, sharedBase, rate };
+            };
+
+            const result = calculateResult();
+
+            const addExtraItem = () => {
+                if (!extraNameInput || !extraAmountInput) return;
+                const newItem = { id: Date.now(), name: extraNameInput, amount: parseFloat(extraAmountInput) };
+                setExtraItems([...extraItems, newItem]);
+                setExtraNameInput('');
+                setExtraAmountInput('');
+            };
+
+            const removeExtraItem = (id) => {
+                setExtraItems(extraItems.filter(item => item.id !== id));
+            };
+
+            const resetAll = () => {
+                setStep(1);
+                setSubtotal('');
+                setTotalPeople('');
+                setExtraItems([]);
+                setServiceChargeRate(10);
+            };
+
+            const formatMoney = (amount) => {
+                return new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', minimumFractionDigits: 0 }).format(amount);
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 overflow-x-hidden">
+                    {/* Background Ambience */}
+                    <div className="fixed inset-0 z-0 pointer-events-none">
+                        <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-amber-600/10 rounded-full blur-[100px]" />
+                        <div className="absolute bottom-[-10%] right-[-10%] w-[60vw] h-[60vw] bg-blue-900/10 rounded-full blur-[100px]" />
+                    </div>
+
+                    <div className="relative z-10 max-w-md mx-auto min-h-screen flex flex-col p-6">
+                        
+                        {/* --- Top Developer Signature --- */}
+                        <div className="w-full text-center py-2 animate-fade-in">
+                            <span className="text-[10px] tracking-[0.2em] font-medium text-amber-500/60 uppercase border-b border-amber-500/20 pb-1">
+                                開發者 by ANSON
+                            </span>
+                        </div>
+
+                        {/* Header */}
+                        <header className="flex items-center justify-between mb-6 pt-2">
+                            <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 rounded-2xl shadow-lg shadow-amber-500/10 transition-shadow duration-500">
+                                    <EternalDiamondIcon className="w-full h-full drop-shadow-md" />
+                                </div>
+                                <div>
+                                    <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-amber-100 to-amber-400 tracking-widest">
+                                        奢華分帳
+                                    </h1>
+                                    <p className="text-[10px] text-slate-400 tracking-widest uppercase">Premium Bill Tool</p>
+                                </div>
+                            </div>
+                            {step > 1 && (
+                                <button onClick={resetAll} className="p-2 text-slate-400 hover:text-amber-400 transition-colors">
+                                    <IconRefreshCw className="w-5 h-5" />
+                                </button>
+                            )}
+                        </header>
+
+                        {/* Content Area */}
+                        <main className="flex-1 flex flex-col">
+                            
+                            {/* Step 1: Basic Info */}
+                            {step === 1 && (
+                                <div className="space-y-6 animate-slide-up">
+                                    
+                                    <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-2xl p-6 shadow-2xl">
+                                        <label className="block text-sm font-medium text-slate-400 mb-2 uppercase tracking-wider">
+                                            消費總金額 (Subtotal)
+                                        </label>
+                                        <div className="relative group">
+                                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                                <span className="text-amber-500 font-serif text-lg">$</span>
+                                            </div>
+                                            <input
+                                                type="number"
+                                                value={subtotal}
+                                                onChange={(e) => setSubtotal(e.target.value)}
+                                                placeholder="0"
+                                                className="block w-full pl-10 pr-4 py-4 bg-slate-950/50 border border-slate-700 rounded-xl text-2xl font-light text-white placeholder-slate-600 focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 outline-none transition-all text-right"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-2xl p-6 shadow-2xl">
+                                        <label className="block text-sm font-medium text-slate-400 mb-4 uppercase tracking-wider">
+                                            服務費 (Service Charge)
+                                        </label>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            {[0, 10, 20].map((rate) => (
+                                                <button
+                                                    key={rate}
+                                                    onClick={() => setServiceChargeRate(rate)}
+                                                    className={`py-3 rounded-xl border transition-all duration-300 font-medium ${
+                                                        serviceChargeRate === rate
+                                                            ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-lg shadow-amber-500/20'
+                                                            : 'bg-transparent text-slate-300 border-slate-700 hover:border-amber-500/50'
+                                                    }`}
+                                                >
+                                                    {rate}%
+                                                </button>
+                                            ))}
+                                        </div>
+                                        {/* Custom Rate Slider */}
+                                        <div className="mt-6 flex items-center gap-4">
+                                            <span className="text-xs text-slate-500 uppercase">自訂</span>
+                                            <input 
+                                                type="range" 
+                                                min="0" 
+                                                max="30" 
+                                                value={serviceChargeRate} 
+                                                onChange={(e) => setServiceChargeRate(parseInt(e.target.value))}
+                                                className="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                                            />
+                                            <span className="text-amber-400 font-mono w-10 text-right">{serviceChargeRate}%</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-2xl p-6 shadow-2xl">
+                                        <label className="block text-sm font-medium text-slate-400 mb-2 uppercase tracking-wider">
+                                            總人數 (Total People)
+                                        </label>
+                                        <div className="relative">
+                                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                                <IconUsers className="w-5 h-5 text-slate-500" />
+                                            </div>
+                                            <input
+                                                type="number"
+                                                value={totalPeople}
+                                                onChange={(e) => setTotalPeople(e.target.value)}
+                                                placeholder="1"
+                                                className="block w-full pl-12 pr-4 py-4 bg-slate-950/50 border border-slate-700 rounded-xl text-xl font-light text-white placeholder-slate-600 focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 outline-none transition-all text-right"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        onClick={() => setStep(2)}
+                                        disabled={!subtotal || !totalPeople}
+                                        className="w-full group relative overflow-hidden rounded-xl bg-gradient-to-r from-amber-400 to-amber-600 p-4 text-center font-bold text-slate-950 shadow-xl shadow-amber-500/20 transition-all hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                    >
+                                        <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                                        <span className="relative flex items-center justify-center gap-2">
+                                            下一步 <IconChevronRight className="w-5 h-5" />
+                                        </span>
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Step 2: Extra Items */}
+                            {step === 2 && (
+                                <div className="space-y-6 animate-slide-up">
+                                    <div className="text-center space-y-1">
+                                        <h2 className="text-2xl font-light text-white">額外消費</h2>
+                                        <p className="text-slate-400 text-sm">誰點了比較貴的東西？</p>
+                                    </div>
+
+                                    <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4">
+                                        <div className="grid grid-cols-5 gap-3">
+                                            <div className="col-span-3">
+                                                <input
+                                                    type="text"
+                                                    value={extraNameInput}
+                                                    onChange={(e) => setExtraNameInput(e.target.value)}
+                                                    placeholder="項目/人名"
+                                                    className="w-full px-4 py-3 bg-slate-950/50 border border-slate-700 rounded-xl text-white placeholder-slate-600 focus:border-amber-500 outline-none"
+                                                />
+                                            </div>
+                                            <div className="col-span-2">
+                                                <input
+                                                    type="number"
+                                                    value={extraAmountInput}
+                                                    onChange={(e) => setExtraAmountInput(e.target.value)}
+                                                    placeholder="$"
+                                                    className="w-full px-4 py-3 bg-slate-950/50 border border-slate-700 rounded-xl text-white placeholder-slate-600 focus:border-amber-500 outline-none text-right"
+                                                />
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={addExtraItem}
+                                            className="w-full py-3 border border-dashed border-slate-600 rounded-xl text-slate-400 hover:text-amber-400 hover:border-amber-400 hover:bg-amber-400/5 transition-all flex items-center justify-center gap-2"
+                                        >
+                                            <IconPlus className="w-4 h-4" /> 加入額外項目
+                                        </button>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        {extraItems.map((item) => (
+                                            <div key={item.id} className="flex items-center justify-between p-4 bg-slate-800/40 border border-slate-700/50 rounded-xl animate-fade-in">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500">
+                                                        <IconDollarSign className="w-4 h-4" />
+                                                    </div>
+                                                    <span className="font-medium text-slate-200">{item.name}</span>
+                                                </div>
+                                                <div className="flex items-center gap-4">
+                                                    <span className="text-amber-100 font-mono">${item.amount}</span>
+                                                    <button 
+                                                        onClick={() => removeExtraItem(item.id)}
+                                                        className="text-slate-500 hover:text-red-400 transition-colors"
+                                                    >
+                                                        <IconTrash2 className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                        
+                                        {extraItems.length === 0 && (
+                                            <div className="text-center py-8 text-slate-600 italic border border-slate-800/50 rounded-xl">
+                                                目前沒有額外項目，將採均分制
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4 mt-auto">
+                                        <button
+                                            onClick={() => setStep(1)}
+                                            className="px-6 py-4 rounded-xl border border-slate-700 text-slate-300 font-medium hover:bg-slate-800 transition-all"
+                                        >
+                                            回上一步
+                                        </button>
+                                        <button
+                                            onClick={() => setStep(3)}
+                                            className="px-6 py-4 rounded-xl bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 transition-all shadow-lg shadow-amber-500/20"
+                                        >
+                                            開始計算
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Step 3: Results */}
+                            {step === 3 && (
+                                <div className="space-y-6 animate-slide-up pb-2">
+                                    
+                                    <div className="text-center mb-8 relative">
+                                        <div className="inline-block p-4 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-200 shadow-xl shadow-amber-500/30 mb-4 animate-pulse">
+                                            <IconSparkles className="w-8 h-8 text-amber-900" />
+                                        </div>
+                                        <h2 className="text-3xl font-serif text-white tracking-wide">帳單明細</h2>
+                                        <p className="text-slate-400 mt-2">含 {serviceChargeRate}% 服務費</p>
+                                    </div>
+
+                                    <div className="bg-gradient-to-b from-slate-800 to-slate-900 border border-slate-700 rounded-3xl p-1 shadow-2xl overflow-hidden">
+                                        <div className="bg-slate-950/50 rounded-[22px] p-6 space-y-6">
+                                            
+                                            <div className="flex justify-between items-center pb-6 border-b border-slate-800">
+                                                <div>
+                                                    <p className="text-slate-400 text-sm uppercase tracking-wider mb-1">一般分攤金額</p>
+                                                    <p className="text-xs text-slate-500">每人需支付</p>
+                                                </div>
+                                                <div className="text-right">
+                                                    <p className="text-3xl font-light text-amber-400">{formatMoney(result.perPersonBase)}</p>
+                                                </div>
+                                            </div>
+
+                                            {extraItems.length > 0 && (
+                                                <div className="space-y-4">
+                                                    <p className="text-xs text-slate-500 uppercase tracking-widest pl-1">額外消費者需支付</p>
+                                                    {extraItems.map((item) => (
+                                                        <div key={item.id} className="flex justify-between items-center bg-slate-800/30 p-3 rounded-lg border border-slate-700/30">
+                                                            <div>
+                                                                <span className="text-slate-200 font-medium">{item.name}</span>
+                                                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                                                    基本額 + ${item.amount} + 服務費
+                                                                </div>
+                                                            </div>
+                                                            <span className="text-xl text-amber-100 font-light">
+                                                                {formatMoney(result.perPersonBase + (item.amount * result.rate))}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+
+                                            <div className="pt-4 mt-2 border-t border-slate-800/50 flex justify-between items-end">
+                                                <span className="text-slate-500 text-xs">總金額 (含服務費)</span>
+                                                <span className="text-slate-400 font-mono text-sm">{formatMoney(result.grandTotal)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="px-4 py-4 rounded-xl border border-slate-800/50 bg-slate-900/30">
+                                        <h3 className="text-xs font-bold text-slate-500 uppercase mb-3">計算公式說明</h3>
+                                        <ul className="space-y-2 text-xs text-slate-400">
+                                            <li className="flex justify-between">
+                                                <span>原始總消費:</span>
+                                                <span>${subtotal}</span>
+                                            </li>
+                                            <li className="flex justify-between">
+                                                <span>服務費 ({serviceChargeRate}%):</span>
+                                                <span>x {result.rate}</span>
+                                            </li>
+                                            <li className="flex justify-between text-amber-500/80">
+                                                <span>共同分攤基本額 (未稅):</span>
+                                                <span>${result.sharedBase}</span>
+                                            </li>
+                                            <li className="border-t border-slate-700/50 pt-2 mt-2 italic text-slate-500">
+                                                *一般人 = (總金額 - 額外項目總和) × 服務費率 ÷ 總人數
+                                            </li>
+                                        </ul>
+                                    </div>
+
+                                    <button
+                                        onClick={resetAll}
+                                        className="w-full py-4 text-slate-400 hover:text-white transition-colors text-sm tracking-widest uppercase"
+                                    >
+                                        計算下一筆
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* --- Bottom Developer Signature --- */}
+                            <footer className="mt-auto pt-6 pb-2 text-center">
+                                <p className="text-[10px] text-slate-700 tracking-[0.2em] font-light uppercase hover:text-amber-500/50 transition-colors cursor-default">
+                                    開發者 by ANSON
+                                </p>
+                            </footer>
+
+                        </main>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<LuxuryBillSplitter />);
+    </script>
+</body>
+</html>
